@@ -163,4 +163,305 @@ body{background:var(--bg);color:var(--txt);min-height:100dvh;display:flex;justif
       <option value="jawwal">جوال (Jawwal)</option>
     </select>
 
-    <label>رابط Webhook لمحرك MacroDroid (اخت
+    <label>رابط Webhook لمحرك MacroDroid (اختياري لأندرويد)</label>
+    <input id="macroWebhook" placeholder="http://127.0.0.1:8765/call">
+
+    <p class="note">ملاحظة: متصفح الويب لا يستطيع إجبار شريحة SIM محددة تلقائياً بمفرده، لذلك يحدد التطبيق الشريحة في الأمر ويرسلها لـ MacroDroid إن وُجد، أو يفتح الاتصال المباشر.</p>
+    <div class="row2">
+      <button class="btn-p" onclick="saveSettings()">💾 حفظ</button>
+      <button class="btn-s" onclick="closeModal('settingsModal')">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_CONTACTS = [
+  { name: "فاتن نوفل", phone: "970567120688", sim: "ooredoo" },
+  { name: "فاتن مهدي", phone: "972567120688", sim: "jawwal" }
+];
+const DEFAULT_APPS = [
+  { name: "مودل", url: "https://moodle.unrwa.org" },
+  { name: "واتساب", url: "https://wa.me/" },
+  { name: "يوتيوب", url: "https://www.youtube.com" },
+  { name: "جوجل", url: "https://www.google.com" }
+];
+
+const state = {
+  sleeping: true,
+  tts: true,
+  aiMode: localStorage.getItem("ai_mode") || "worker",
+  apiUrl: localStorage.getItem("ai_api_url") || "",
+  geminiKey: localStorage.getItem("gemini_direct_key") || "",
+  defaultSim: localStorage.getItem("default_sim") || "ooredoo",
+  macroWebhook: localStorage.getItem("macro_webhook") || "",
+  contacts: JSON.parse(localStorage.getItem("bot_contacts") || "null") || DEFAULT_CONTACTS,
+  apps: JSON.parse(localStorage.getItem("bot_apps") || "null") || DEFAULT_APPS
+};
+
+const simLabel = s => s === "jawwal" ? "جوال (Jawwal)" : "أوريدو (Ooredoo)";
+
+function toggleAiFields() {
+  const mode = document.getElementById("aiMode").value;
+  document.getElementById("workerField").style.display = mode === "worker" ? "block" : "none";
+  document.getElementById("directKeyField").style.display = mode === "direct" ? "block" : "none";
+}
+
+function syncUI() {
+  const face = document.getElementById("face");
+  const dot = document.getElementById("statusDot");
+  const txt = document.getElementById("statusText");
+  const wakeBtn = document.getElementById("wakeBtn");
+  document.getElementById("simBadge").textContent = "الشريحة الافتراضية: " + simLabel(state.defaultSim);
+  document.getElementById("ttsBtn").textContent = state.tts ? "🔊" : "🔇";
+
+  face.classList.toggle("sleeping", state.sleeping);
+  dot.className = "dot " + (state.sleeping ? "sleep" : "ok");
+  txt.textContent = state.sleeping ? "في وضع السكون (قل: السلام عليكم)" : "نشط وجاهز للأوامر";
+  wakeBtn.textContent = state.sleeping ? "☀️" : "💤";
+}
+
+function speak(text) {
+  const face = document.getElementById("face");
+  if (!state.tts || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ar-SA";
+  const voices = window.speechSynthesis.getVoices();
+  const ar = voices.find(v => /ar/i.test(v.lang));
+  if (ar) u.voice = ar;
+  u.onstart = () => face.classList.add("speaking");
+  u.onend = u.onerror = () => face.classList.remove("speaking");
+  window.speechSynthesis.speak(u);
+}
+
+function addMsg(text, who = "bot", actions = []) {
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  if (actions.length) {
+    const row = document.createElement("div");
+    row.className = "actions-row";
+    actions.forEach(a => {
+      const el = a.href ? document.createElement("a") : document.createElement("button");
+      el.className = "act-chip";
+      el.textContent = a.label;
+      if (a.href) { el.href = a.href; el.target = "_blank"; }
+      else el.onclick = a.onClick;
+      row.appendChild(el);
+    });
+    div.appendChild(row);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function enterSleep(sayBye = true) {
+  state.sleeping = true;
+  syncUI();
+  const reply = "مع السلامة، دخلت في وضع السكون. قل السلام عليكم لإيقاظي.";
+  addMsg(reply, "bot");
+  if (sayBye) speak(reply);
+}
+
+function wakeUp(sayHello = true) {
+  state.sleeping = false;
+  syncUI();
+  const reply = "وعليكم السلام ورحمة الله وبركاته، أنا مستعد لأوامرك.";
+  addMsg(reply, "bot");
+  if (sayHello) speak(reply);
+}
+
+function toggleSleep() { state.sleeping ? wakeUp(true) : enterSleep(true); }
+function toggleTTS() { state.tts = !state.tts; syncUI(); }
+function handleFaceClick() { state.sleeping ? wakeUp(true) : startVoiceOnce(); }
+
+function detectSim(text) {
+  if (/جوال|jawwal/i.test(text)) return "jawwal";
+  if (/اوريدو|أوريدو|ooredoo/i.test(text)) return "ooredoo";
+  return state.defaultSim;
+}
+
+function findContact(text) {
+  const clean = text.replace(/اتصل على|اتصل ب|كلم|ارسل رسالة الى|أرسل رسالة إلى|من شريحة.*/gi, "").trim();
+  return state.contacts.find(c => clean.includes(c.name) || c.name.includes(clean) || (clean.split(" ")[0] && c.name.includes(clean.split(" ")[0])));
+}
+
+async function triggerMacro(payload) {
+  if (!state.macroWebhook) return false;
+  try {
+    await fetch(state.macroWebhook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    return true;
+  } catch { return false; }
+}
+
+async function askCloudAI(prompt) {
+  const sys = `أنت مساعد صوتي عربي مختصر. أجب بوضوح وبجمل قصيرة مناسبة للنطق الصوتي. الشريحة الافتراضية: ${state.defaultSim || "ooredoo"}.`;
+
+  if (state.aiMode === "direct") {
+    if (!state.geminiKey) return null;
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: `${sys}\n\nالمستخدم: ${prompt}` }] }]
+          })
+        }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      return reply ? { reply } : null;
+    } catch { return null; }
+  }
+
+  if (state.aiMode === "worker" && state.apiUrl) {
+    try {
+      const res = await fetch(state.apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, defaultSim: state.defaultSim, contacts: state.contacts, apps: state.apps })
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch { return null; }
+  }
+
+  return null;
+}
+
+async function runCommand(raw) {
+  const text = (raw || "").trim();
+  if (!text) return;
+  addMsg(text, "user");
+
+  if (/مع السلامة|تصبح على خير|إلى اللقاء|سكون|نام/i.test(text)) {
+    enterSleep(true);
+    return;
+  }
+
+  if (state.sleeping) {
+    if (/السلام عليكم|سلام عليكم|مرحبا|اصحى|استيقظ/i.test(text)) {
+      wakeUp(true);
+    } else {
+      addMsg("التطبيق في وضع السكون. قل «السلام عليكم» لتفعيله.", "bot");
+    }
+    return;
+  }
+
+  if (/اتصل|كلم/i.test(text)) {
+    const sim = detectSim(text);
+    const contact = findContact(text);
+    if (!contact) {
+      const msg = "لم أجد هذا الاسم في دفتر الاتصال. أضفه من أيقونة 📇.";
+      addMsg(msg, "bot"); speak(msg); return;
+    }
+    await triggerMacro({ action: "call", name: contact.name, phone: contact.phone, sim });
+    const msg = `جاري تجهيز الاتصال بـ ${contact.name} عبر شريحة ${simLabel(sim)}.`;
+    addMsg(msg, "bot", [{ label: `📞 اتصال (${simLabel(sim)})`, href: `tel:${contact.phone}` }]);
+    speak(msg);
+    return;
+  }
+
+  if (/افتح|شغل/i.test(text)) {
+    const app = state.apps.find(a => text.includes(a.name));
+    if (app) {
+      const msg = `جاري فتح ${app.name}.`;
+      addMsg(msg, "bot", [{ label: `🚀 فتح ${app.name}`, href: app.url }]);
+      speak(msg);
+      return;
+    }
+  }
+
+  if (/الساعة|الوقت/i.test(text)) {
+    const now = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    const msg = `الساعة الآن ${now}.`;
+    addMsg(msg, "bot"); speak(msg); return;
+  }
+
+  const ai = await askCloudAI(text);
+  const reply = (ai && ai.reply) || "تم استلام استفسارك. اختر من الإعدادات (⚙️) وضع Cloudflare Worker أو مفتاح Gemini المباشر.";
+  addMsg(reply, "bot");
+  speak(reply);
+}
+
+function sendInput() {
+  const inp = document.getElementById("input");
+  const v = inp.value.trim();
+  inp.value = "";
+  runCommand(v);
+}
+
+function startVoiceOnce() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { addMsg("المتصفح لا يدعم التعرف الصوتي هنا.", "bot"); return; }
+  const rec = new SR();
+  rec.lang = "ar-SA";
+  rec.onresult = e => runCommand(e.results[0][0].transcript);
+  rec.start();
+}
+
+function openModal(id) { renderLists(); document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+function renderLists() {
+  document.getElementById("contactsList").innerHTML = state.contacts.map((c, i) =>
+    `<div class="contact-item"><span>${c.name} — ${c.phone} (${simLabel(c.sim)})</span><button class="btn-s" onclick="delContact(${i})">حذف</button></div>`
+  ).join("");
+  document.getElementById("appsList").innerHTML = state.apps.map((a, i) =>
+    `<div class="contact-item"><span>${a.name}</span><button class="btn-s" onclick="delApp(${i})">حذف</button></div>`
+  ).join("");
+  document.getElementById("aiMode").value = state.aiMode;
+  document.getElementById("apiUrl").value = state.apiUrl;
+  document.getElementById("geminiKey").value = state.geminiKey;
+  document.getElementById("defaultSim").value = state.defaultSim;
+  document.getElementById("macroWebhook").value = state.macroWebhook;
+  toggleAiFields();
+}
+
+function addContact() {
+  const name = document.getElementById("cName").value.trim();
+  const phone = document.getElementById("cPhone").value.replace(/\D/g, "");
+  const sim = document.getElementById("cSim").value;
+  if (!name || !phone) return;
+  state.contacts.push({ name, phone, sim });
+  localStorage.setItem("bot_contacts", JSON.stringify(state.contacts));
+  document.getElementById("cName").value = ""; document.getElementById("cPhone").value = "";
+  renderLists();
+}
+function delContact(i) { state.contacts.splice(i, 1); localStorage.setItem("bot_contacts", JSON.stringify(state.contacts)); renderLists(); }
+function addAppLink() {
+  const name = document.getElementById("aName").value.trim();
+  const url = document.getElementById("aUrl").value.trim();
+  if (!name || !url) return;
+  state.apps.push({ name, url });
+  localStorage.setItem("bot_apps", JSON.stringify(state.apps));
+  document.getElementById("aName").value = ""; document.getElementById("aUrl").value = "";
+  renderLists();
+}
+function delApp(i) { state.apps.splice(i, 1); localStorage.setItem("bot_apps", JSON.stringify(state.apps)); renderLists(); }
+
+function saveSettings() {
+  state.aiMode = document.getElementById("aiMode").value;
+  state.apiUrl = document.getElementById("apiUrl").value.trim();
+  state.geminiKey = document.getElementById("geminiKey").value.trim();
+  state.defaultSim = document.getElementById("defaultSim").value;
+  state.macroWebhook = document.getElementById("macroWebhook").value.trim();
+  localStorage.setItem("ai_mode", state.aiMode);
+  localStorage.setItem("ai_api_url", state.apiUrl);
+  localStorage.setItem("gemini_direct_key", state.geminiKey);
+  localStorage.setItem("default_sim", state.defaultSim);
+  localStorage.setItem("macro_webhook", state.macroWebhook);
+  syncUI();
+  closeModal("settingsModal");
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+syncUI();
+addMsg("التطبيق جاهز في وضع السكون. قل «السلام عليكم» للبدء، أو «مع السلامة» لإعادته للسكون.", "bot");
+</script>
+</body>
+</html>
