@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>المساعد الذكي - سحابي</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0b1220">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060c17;--panel:#0d1729;--card:#111f36;--bdr:#1e3354;
+  --txt:#e6eef8;--mut:#8ca3c2;--acc:#2563eb;--acc2:#0ea5e9;
+  --ok:#22c55e;--warn:#f59e0b;--err:#ef4444
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Tajawal',sans-serif}
+body{background:var(--bg);color:var(--txt);min-height:100dvh;display:flex;justify-content:center}
+.app{width:100%;max-width:560px;min-height:100dvh;display:flex;flex-direction:column;background:radial-gradient(circle at top,#102240 0%,var(--bg) 55%);padding:12px;gap:10px}
+.topbar{background:var(--panel);border:1px solid var(--bdr);border-radius:18px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{display:flex;align-items:center;gap:10px}
+.bot-ico{width:42px;height:42px;border-radius:12px;background:rgba(37,99,235,.18);border:1px solid rgba(56,189,248,.35);display:flex;align-items:center;justify-content:center;font-size:20px}
+.brand h1{font-size:15px;font-weight:800}
+.status{font-size:11.5px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.dot.sleep{background:var(--warn)}
+.dot.off{background:var(--mut)}
+.controls{display:flex;gap:6px}
+.btn-ico{width:36px;height:36px;border-radius:11px;border:1px solid var(--bdr);background:var(--card);color:var(--txt);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+.btn-ico.active{border-color:var(--ok);box-shadow:0 0 0 2px rgba(34,197,94,.2)}
+.face-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0;gap:6px}
+.face{width:138px;height:138px;border-radius:50%;border:3px solid #38bdf8;box-shadow:0 0 28px rgba(56,189,248,.28),inset 0 0 22px rgba(14,165,233,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:pointer;background:rgba(8,20,40,.75);transition:.25s}
+.face.listening{border-color:var(--ok);box-shadow:0 0 32px rgba(34,197,94,.38)}
+.face.speaking{border-color:var(--acc2);transform:scale(1.03)}
+.face.sleeping{border-color:var(--warn);opacity:.72;box-shadow:none}
+.eyes{display:flex;gap:24px}
+.eye{width:18px;height:26px;border-radius:9px;background:#38bdf8;transition:.2s}
+.face.sleeping .eye{height:5px;margin-top:10px;background:var(--warn)}
+.mouth{width:40px;height:8px;border-radius:999px;background:#38bdf8;transition:.2s}
+.face.speaking .mouth{height:18px;border-radius:10px 10px 24px 24px}
+.face.sleeping .mouth{width:24px;height:4px;background:var(--warn)}
+.sim-badge{font-size:11.5px;color:var(--mut);background:var(--panel);border:1px solid var(--bdr);padding:3px 10px;border-radius:999px}
+.chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;max-height:36dvh}
+.msg{max-width:88%;padding:10px 13px;border-radius:15px;font-size:13.5px;line-height:1.6;border:1px solid var(--bdr)}
+.msg.bot{background:var(--panel);align-self:flex-start}
+.msg.user{background:var(--acc);border-color:transparent;color:#fff;align-self:flex-end}
+.actions-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.act-chip{background:rgba(14,165,233,.15);border:1px solid rgba(56,189,248,.4);color:#bae6fd;padding:5px 10px;border-radius:10px;font-size:12px;cursor:pointer;text-decoration:none}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{background:var(--panel);border:1px solid var(--bdr);color:var(--txt);padding:7px 12px;border-radius:999px;font-size:12px;white-space:nowrap;cursor:pointer}
+.composer{background:var(--panel);border:1px solid var(--bdr);border-radius:18px;padding:8px;display:flex;align-items:center;gap:8px}
+.composer input{flex:1;background:transparent;border:none;color:var(--txt);font-size:14px;outline:none;padding:6px 8px}
+.send,.mic{width:42px;height:42px;border-radius:13px;border:none;cursor:pointer;font-size:17px;color:#fff;display:flex;align-items:center;justify-content:center}
+.send{background:var(--acc)}
+.mic{background:linear-gradient(135deg,#2563eb,#06b6d4)}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
+.modal-bg.open{display:flex}
+.modal{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--bdr);border-radius:18px;padding:16px;max-height:85dvh;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.modal h3{font-size:15px;font-weight:800}
+.modal label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
+.modal input,.modal select,.modal textarea{width:100%;background:var(--card);border:1px solid var(--bdr);color:var(--txt);border-radius:10px;padding:8px 10px;font-size:13px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn-p{background:var(--acc);color:#fff;border:none;border-radius:11px;padding:9px 12px;font-weight:700;cursor:pointer}
+.btn-s{background:var(--card);color:var(--txt);border:1px solid var(--bdr);border-radius:11px;padding:9px 12px;font-weight:700;cursor:pointer}
+.contact-item{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--bdr);border-radius:11px;padding:8px 10px;font-size:12.5px}
+.note{font-size:11.5px;color:var(--mut);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="bot-ico">🤖</div>
+      <div>
+        <h1>المساعد الذكي</h1>
+        <div class="status"><span class="dot off" id="statusDot"></span><span id="statusText">في وضع السكون</span></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn-ico" id="wakeBtn" title="استيقاظ / سكون" onclick="toggleSleep()">💤</button>
+      <button class="btn-ico" id="ttsBtn" title="الصوت" onclick="toggleTTS()">🔊</button>
+      <button class="btn-ico" title="جهات الاتصال والتطبيقات" onclick="openModal('contactsModal')">📇</button>
+      <button class="btn-ico" title="إعدادات الذكاء الاصطناعي والشرائح" onclick="openModal('settingsModal')">⚙️</button>
+    </div>
+  </div>
+
+  <div class="face-wrap">
+    <div class="face sleeping" id="face" onclick="handleFaceClick()">
+      <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+      <div class="mouth"></div>
+    </div>
+    <div class="sim-badge" id="simBadge">الشريحة الافتراضية: أوريدو (Ooredoo)</div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="chips">
+    <button class="chip" onclick="runCommand('السلام عليكم')">👋 السلام عليكم</button>
+    <button class="chip" onclick="runCommand('كم الساعة')">🕒 كم الساعة</button>
+    <button class="chip" onclick="runCommand('اتصل على فاتن من شريحة أوريدو')">📞 اتصل بفاتن (أوريدو)</button>
+    <button class="chip" onclick="runCommand('اتصل على فاتن من شريحة جوال')">📱 اتصل بفاتن (جوال)</button>
+    <button class="chip" onclick="runCommand('افتح مودل')">🎓 افتح مودل</button>
+    <button class="chip" onclick="runCommand('مع السلامة')">💤 مع السلامة</button>
+  </div>
+
+  <div class="composer">
+    <button class="mic" id="micBtn" title="تحدث" onclick="startVoiceOnce()">🎤</button>
+    <button class="send" title="إرسال" onclick="sendInput()">➤</button>
+    <input id="input" placeholder="اكتب أمراً أو قل: السلام عليكم..." onkeydown="if(event.key==='Enter')sendInput()">
+  </div>
+</div>
+
+<!-- نافذة جهات الاتصال والتطبيقات -->
+<div class="modal-bg" id="contactsModal" onclick="if(event.target===this)closeModal('contactsModal')">
+  <div class="modal">
+    <h3>📇 جهات الاتصال وروابط التطبيقات</h3>
+    <div class="row2">
+      <div><label>الاسم</label><input id="cName" placeholder="مثال: فاتن نوفل"></div>
+      <div><label>رقم الهاتف</label><input id="cPhone" placeholder="970567120688"></div>
+    </div>
+    <div class="row2">
+      <div><label>الشريحة المفضلة</label>
+        <select id="cSim"><option value="ooredoo">أوريدو (Ooredoo)</option><option value="jawwal">جوال (Jawwal)</option></select>
+      </div>
+      <div><label>إجراء</label><button class="btn-p" style="margin-top:18px;width:100%" onclick="addContact()">➕ إضافة جهة</button></div>
+    </div>
+    <div id="contactsList"></div>
+    <hr style="border-color:var(--bdr)">
+    <div class="row2">
+      <div><label>اسم التطبيق</label><input id="aName" placeholder="مثال: مودل / واتساب"></div>
+      <div><label>رابط أو Intent</label><input id="aUrl" placeholder="https://moodle.unrwa.org"></div>
+    </div>
+    <button class="btn-s" onclick="addAppLink()">➕ إضافة تطبيق</button>
+    <div id="appsList"></div>
+    <button class="btn-s" onclick="closeModal('contactsModal')">إغلاق</button>
+  </div>
+</div>
+
+<!-- نافذة الإعدادات -->
+<div class="modal-bg" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
+  <div class="modal">
+    <h3>⚙️ إعدادات الذكاء الاصطناعي والشرائح</h3>
+    <label>رابط Cloudflare Worker / API السحابي</label>
+    <input id="apiUrl" placeholder="https://your-worker.workers.dev/api/chat">
+    <label>الشريحة الافتراضية للاتصال والرسائل</label>
+    <select id="defaultSim">
+      <option value="ooredoo">أوريدو (Ooredoo)</option>
+      <option value="jawwal">جوال (Jawwal)</option>
+    </select>
+    <label>رابط Webhook لمحرك MacroDroid (اختياري لأندرويد)</label>
+    <input id="macroWebhook" placeholder="http://127.0.0.1:8765/call">
+    <p class="note">ملاحظة: متصفح الويب لا يستطيع إجبار شريحة SIM محددة تلقائياً بمفرده، لذلك يحدد التطبيق الشريحة في رسالة/أمر التصعيد ويرسلها لـ MacroDroid إن وُجد، أو يفتح الاتصال المباشر.</p>
+    <div class="row2">
+      <button class="btn-p" onclick="saveSettings()">💾 حفظ</button>
+      <button class="btn-s" onclick="closeModal('settingsModal')">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_CONTACTS = [
+  { name: "فاتن نوفل", phone: "970567120688", sim: "ooredoo" },
+  { name: "فاتن مهدي", phone: "972567120688", sim: "jawwal" }
+];
+const DEFAULT_APPS = [
+  { name: "مودل", url: "https://moodle.unrwa.org" },
+  { name: "واتساب", url: "https://wa.me/" },
+  { name: "يوتيوب", url: "https://www.youtube.com" },
+  { name: "جوجل", url: "https://www.google.com" }
+];
+
+const state = {
+  sleeping: true,
+  tts: true,
+  apiUrl: localStorage.getItem("ai_api_url") || "",
+  defaultSim: localStorage.getItem("default_sim") || "ooredoo",
+  macroWebhook: localStorage.getItem("macro_webhook") || "",
+  contacts: JSON.parse(localStorage.getItem("bot_contacts") || "null") || DEFAULT_CONTACTS,
+  apps: JSON.parse(localStorage.getItem("bot_apps") || "null") || DEFAULT_APPS
+};
+
+const simLabel = s => s === "jawwal" ? "جوال (Jawwal)" : "أوريدو (Ooredoo)";
+
+function syncUI() {
+  const face = document.getElementById("face");
+  const dot = document.getElementById("statusDot");
+  const txt = document.getElementById("statusText");
+  const wakeBtn = document.getElementById("wakeBtn");
+  document.getElementById("simBadge").textContent = "الشريحة الافتراضية: " + simLabel(state.defaultSim);
+  document.getElementById("ttsBtn").textContent = state.tts ? "🔊" : "🔇";
+
+  face.classList.toggle("sleeping", state.sleeping);
+  dot.className = "dot " + (state.sleeping ? "sleep" : "ok");
+  txt.textContent = state.sleeping ? "في وضع السكون (قل: السلام عليكم)" : "نشط وجاهز للأوامر";
+  wakeBtn.textContent = state.sleeping ? "☀️" : "💤";
+}
+
+function speak(text) {
+  const face = document.getElementById("face");
+  if (!state.tts || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "ar-SA";
+  const voices = window.speechSynthesis.getVoices();
+  const ar = voices.find(v => /ar/i.test(v.lang));
+  if (ar) u.voice = ar;
+  u.onstart = () => face.classList.add("speaking");
+  u.onend = u.onerror = () => face.classList.remove("speaking");
+  window.speechSynthesis.speak(u);
+}
+
+function addMsg(text, who = "bot", actions = []) {
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "msg " + who;
+  div.textContent = text;
+  if (actions.length) {
+    const row = document.createElement("div");
+    row.className = "actions-row";
+    actions.forEach(a => {
+      const el = a.href ? document.createElement("a") : document.createElement("button");
+      el.className = "act-chip";
+      el.textContent = a.label;
+      if (a.href) { el.href = a.href; el.target = "_blank"; }
+      else el.onclick = a.onClick;
+      row.appendChild(el);
+    });
+    div.appendChild(row);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function enterSleep(sayBye = true) {
+  state.sleeping = true;
+  syncUI();
+  const reply = "مع السلامة، دخلت في وضع السكون. قل السلام عليكم لإيقاظي.";
+  addMsg(reply, "bot");
+  if (sayBye) speak(reply);
+}
+
+function wakeUp(sayHello = true) {
+  state.sleeping = false;
+  syncUI();
+  const reply = "وعليكم السلام ورحمة الله وبركاته، أنا مستعد لأوامرك.";
+  addMsg(reply, "bot");
+  if (sayHello) speak(reply);
+}
+
+function toggleSleep() { state.sleeping ? wakeUp(true) : enterSleep(true); }
+function toggleTTS() { state.tts = !state.tts; syncUI(); }
+function handleFaceClick() { state.sleeping ? wakeUp(true) : startVoiceOnce(); }
+
+function detectSim(text) {
+  if (/جوال|jawwal/i.test(text)) return "jawwal";
+  if (/اوريدو|أوريدو|ooredoo/i.test(text)) return "ooredoo";
+  return state.defaultSim;
+}
+
+function findContact(text) {
+  const clean = text.replace(/اتصل على|اتصل ب|كلم|ارسل رسالة الى|أرسل رسالة إلى|من شريحة.*/gi, "").trim();
+  return state.contacts.find(c => clean.includes(c.name) || c.name.includes(clean) || clean.split(" ")[0] && c.name.includes(clean.split(" ")[0]));
+}
+
+async function triggerMacro(payload) {
+  if (!state.macroWebhook) return false;
+  try {
+    await fetch(state.macroWebhook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    return true;
+  } catch { return false; }
+}
+
+async function askCloudAI(prompt) {
+  if (!state.apiUrl) return null;
+  try {
+    const res = await fetch(state.apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, defaultSim: state.defaultSim, contacts: state.contacts, apps: state.apps })
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}
+
+async function runCommand(raw) {
+  const text = (raw || "").trim();
+  if (!text) return;
+  addMsg(text, "user");
+
+  if (/مع السلامة|تصبح على خير|إلى اللقاء|سكون|نام/i.test(text)) {
+    enterSleep(true);
+    return;
+  }
+
+  if (state.sleeping) {
+    if (/السلام عليكم|سلام عليكم|مرحبا|اصحى|استيقظ/i.test(text)) {
+      wakeUp(true);
+    } else {
+      addMsg("التطبيق في وضع السكون. قل «السلام عليكم» لتفعيله.", "bot");
+    }
+    return;
+  }
+
+  if (/اتصل|كلم/i.test(text)) {
+    const sim = detectSim(text);
+    const contact = findContact(text);
+    if (!contact) {
+      const msg = "لم أجد هذا الاسم في دفتر الاتصال. أضفه من أيقونة 📇.";
+      addMsg(msg, "bot"); speak(msg); return;
+    }
+    await triggerMacro({ action: "call", name: contact.name, phone: contact.phone, sim });
+    const msg = `جاري تجهيز الاتصال بـ ${contact.name} عبر شريحة ${simLabel(sim)}.`;
+    addMsg(msg, "bot", [{ label: `📞 اتصال (${simLabel(sim)})`, href: `tel:${contact.phone}` }]);
+    speak(msg);
+    return;
+  }
+
+  if (/افتح|شغل/i.test(text)) {
+    const app = state.apps.find(a => text.includes(a.name));
+    if (app) {
+      const msg = `جاري فتح ${app.name}.`;
+      addMsg(msg, "bot", [{ label: `🚀 فتح ${app.name}`, href: app.url }]);
+      speak(msg);
+      return;
+    }
+  }
+
+  if (/الساعة|الوقت/i.test(text)) {
+    const now = new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+    const msg = `الساعة الآن ${now}.`;
+    addMsg(msg, "bot"); speak(msg); return;
+  }
+
+  const ai = await askCloudAI(text);
+  const reply = (ai && ai.reply) || "تم استلام استفسارك. اربط رابط Cloudflare Worker في الإعدادات لتفعيل الردود السحابية الكاملة.";
+  addMsg(reply, "bot");
+  speak(reply);
+}
+
+function sendInput() {
+  const inp = document.getElementById("input");
+  const v = inp.value.trim();
+  inp.value = "";
+  runCommand(v);
+}
+
+function startVoiceOnce() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { addMsg("المتصفح لا يدعم التعرف الصوتي هنا.", "bot"); return; }
+  const rec = new SR();
+  rec.lang = "ar-SA";
+  rec.onresult = e => runCommand(e.results[0][0].transcript);
+  rec.start();
+}
+
+function openModal(id) { renderLists(); document.getElementById(id).classList.add("open"); }
+function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+function renderLists() {
+  document.getElementById("contactsList").innerHTML = state.contacts.map((c, i) =>
+    `<div class="contact-item"><span>${c.name} — ${c.phone} (${simLabel(c.sim)})</span><button class="btn-s" onclick="delContact(${i})">حذف</button></div>`
+  ).join("");
+  document.getElementById("appsList").innerHTML = state.apps.map((a, i) =>
+    `<div class="contact-item"><span>${a.name}</span><button class="btn-s" onclick="delApp(${i})">حذف</button></div>`
+  ).join("");
+  document.getElementById("apiUrl").value = state.apiUrl;
+  document.getElementById("defaultSim").value = state.defaultSim;
+  document.getElementById("macroWebhook").value = state.macroWebhook;
+}
+
+function addContact() {
+  const name = document.getElementById("cName").value.trim();
+  const phone = document.getElementById("cPhone").value.replace(/\D/g, "");
+  const sim = document.getElementById("cSim").value;
+  if (!name || !phone) return;
+  state.contacts.push({ name, phone, sim });
+  localStorage.setItem("bot_contacts", JSON.stringify(state.contacts));
+  document.getElementById("cName").value = ""; document.getElementById("cPhone").value = "";
+  renderLists();
+}
+function delContact(i) { state.contacts.splice(i, 1); localStorage.setItem("bot_contacts", JSON.stringify(state.contacts)); renderLists(); }
+function addAppLink() {
+  const name = document.getElementById("aName").value.trim();
+  const url = document.getElementById("aUrl").value.trim();
+  if (!name || !url) return;
+  state.apps.push({ name, url });
+  localStorage.setItem("bot_apps", JSON.stringify(state.apps));
+  document.getElementById("aName").value = ""; document.getElementById("aUrl").value = "";
+  renderLists();
+}
+function delApp(i) { state.apps.splice(i, 1); localStorage.setItem("bot_apps", JSON.stringify(state.apps)); renderLists(); }
+
+function saveSettings() {
+  state.apiUrl = document.getElementById("apiUrl").value.trim();
+  state.defaultSim = document.getElementById("defaultSim").value;
+  state.macroWebhook = document.getElementById("macroWebhook").value.trim();
+  localStorage.setItem("ai_api_url", state.apiUrl);
+  localStorage.setItem("default_sim", state.defaultSim);
+  localStorage.setItem("macro_webhook", state.macroWebhook);
+  syncUI();
+  closeModal("settingsModal");
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+syncUI();
+addMsg("التطبيق جاهز في وضع السكون. قل «السلام عليكم» للبدء، أو «مع السلامة» لإعادته للسكون.", "bot");
+</script>
+</body>
+</html>

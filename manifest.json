@@ -1,0 +1,10 @@
+{
+  "name": "المساعد الذكي",
+  "short_name": "المساعد",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#060c17",
+  "theme_color": "#0b1220",
+  "dir": "rtl",
+  "lang": "ar"
+}
